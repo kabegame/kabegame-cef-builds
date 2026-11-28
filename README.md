@@ -31,7 +31,7 @@ Patches 04, 05, 06 and 10 stay off unless a browser is created with the matching
 
 ## Downloads
 
-Download from [Releases](../../releases). Files are named:
+Download from [Releases](../../releases). Releases are tagged with the Kabegame version, for example `v4.7.0`. Files are named:
 
 ```
 kabegame-<version>-<target>-cef@<commit>.<ext>
@@ -40,7 +40,9 @@ kabegame-<version>-<target>-cef@<commit>.<ext>
 - `<version>`: the Kabegame version the build was made for.
 - `<target>`: the Rust target triple, for example `x86_64-unknown-linux-gnu`.
 - `<commit>`: the first 9 characters of the commit that Kabegame's `deno task build:chromium` builds CEF from: the upstream CEF version plus Kabegame's patches. The same sources always give the same commit.
-- `<ext>`: `tar.zst` (smallest), `tar.gz` or `zip`. All three have the same contents.
+- `<ext>`: `tar.zst` (smaller) or `zip`. Both have the same contents.
+
+In download URLs, `@` is encoded as `%40`.
 
 Use the newest release for your Kabegame version. If your Kabegame checkout has changed `third-patches/cef` since that release, the build will not match your sources, so build CEF yourself.
 
@@ -70,7 +72,7 @@ If you replace the build while `deno task dev` is running, quit dev completely a
 
 For maintainers. Releases are packaged by hand from a Kabegame checkout that has just built CEF. Binaries are uploaded to Releases and never committed to this repository.
 
-Requirements: [Deno](https://deno.com), git, tar, zstd, gzip and zip. Check out this repository next to `kabegame`, or set `KABEGAME_DIR` to the Kabegame checkout.
+Requirements: [Deno](https://deno.com), git, tar, zstd and zip. Check out this repository next to `kabegame`, or set `KABEGAME_DIR` to the Kabegame checkout.
 
 1. In Kabegame, apply the patches and build CEF:
 
@@ -85,9 +87,9 @@ Requirements: [Deno](https://deno.com), git, tar, zstd, gzip and zip. Check out 
    deno task pack
    ```
 
-   This writes the three archives to `<kabegame>/.kabegame/release/` and prints their sizes and SHA-256 checksums. It packs the build for the current machine only, and stops if the patched sources in `third/cef` differ from the last CEF build.
+   This writes both archives to `<kabegame>/.kabegame/release/` and prints their sizes and SHA-256 checksums. It packs the build for the current machine only, and stops if the patched sources in `third/cef` differ from the last CEF build.
 
-3. Upload the three archives to a new release.
+3. Upload both archives to a release tagged `v<version>`.
 
 ## License
 

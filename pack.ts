@@ -1,6 +1,6 @@
 /**
  * 把 kabegame 仓库里导出的 CEF 运行时（`bin/<平台>/<架构>/cef-build`，由
- * `deno task build:chromium` 产出）打成 .tar.zst、.tar.gz、.zip 三种包，放到
+ * `deno task build:chromium` 产出）打成 .tar.zst 与 .zip 两种包，放到
  * `<kabegame>/.kabegame/release/`（git 忽略，不进本仓库）。
  *
  * 用法：
@@ -20,7 +20,7 @@
  * 补丁的源码 == 上次固化的提交」。上次 build:chromium 固化之后没编完就失败的话，
  * 导出目录可能还是更早的产物，这一点核对不到。
  *
- * 需要：git、tar、zstd、gzip、zip。
+ * 需要：git、tar、zstd、zip。
  */
 
 import { createHash } from "node:crypto";
@@ -90,34 +90,21 @@ async function capture(cmd: string, args: string[], opts: ExecOptions = {}): Pro
   return out.stdout;
 }
 
-/** 跑一个长任务，stdout 写进 `stdoutFile`（给了的话）或继承终端。 */
-async function run(
-  cmd: string,
-  args: string[],
-  opts: ExecOptions & { stdoutFile?: string } = {},
-): Promise<void> {
-  const file = opts.stdoutFile
-    ? await Deno.open(opts.stdoutFile, { write: true, create: true, truncate: true })
-    : undefined;
-  let child: Deno.ChildProcess;
+/** 跑一个长任务，输出直接进终端。 */
+async function run(cmd: string, args: string[], opts: ExecOptions = {}): Promise<void> {
+  let status: Deno.CommandStatus;
   try {
-    child = new Deno.Command(cmd, {
+    status = await new Deno.Command(cmd, {
       args,
       cwd: opts.cwd,
       env: opts.env,
-      stdout: file ? "piped" : "inherit",
+      stdout: "inherit",
       stderr: "inherit",
-    }).spawn();
+    }).spawn().status;
   } catch (e) {
-    file?.close();
     if (e instanceof Deno.errors.NotFound) die(`找不到命令 ${cmd}`);
     throw e;
   }
-  // pipeTo 结束时会关掉 file
-  const [status] = await Promise.all([
-    child.status,
-    file ? child.stdout.pipeTo(file.writable) : Promise.resolve(),
-  ]);
   if (!status.success) die(`${cmd} ${args.join(" ")} 失败（退出码 ${status.code}）`);
 }
 
@@ -127,7 +114,6 @@ async function checkTools(): Promise<void> {
     ["git", ["--version"]],
     ["tar", ["--version"]],
     ["zstd", ["--version"]],
-    ["gzip", ["--version"]],
     ["zip", ["-h"]],
   ];
   const missing: string[] = [];
@@ -248,19 +234,19 @@ async function main(): Promise<void> {
 
   console.log(`CEF 导出目录：${cefDir}`);
   console.log(`CEF 提交：${cefCommit}（${CEF_BUILD_BRANCH}）`);
-  console.log(`输出：${path.join(outDir, base)}.{tar.zst,tar.gz,zip}`);
+  console.log(`输出：${path.join(outDir, base)}.{tar.zst,zip}`);
 
   const parent = path.dirname(cefDir);
   const entry = path.basename(cefDir); // 恒为 cef-build，也是包里的顶层目录
   const tarFile = path.join(outDir, `${base}.tar.partial`);
-  const outputs = ["tar.zst", "tar.gz", "zip"].map((ext) => ({
+  const outputs = ["tar.zst", "zip"].map((ext) => ({
     final: path.join(outDir, `${base}.${ext}`),
     partial: path.join(outDir, `${base}.${ext}.partial`),
   }));
-  const [zst, gz, zip] = outputs;
+  const [zst, zip] = outputs;
 
   try {
-    // 先打一份未压缩的 tar，zstd 与 gzip 共用，保证两种包内容相同
+    // 先打一份未压缩的 tar 再交给 zstd
     console.log("打 tar…");
     const gnu = await isGnuTar();
     const tarArgs = gnu
@@ -279,11 +265,9 @@ async function main(): Promise<void> {
     });
 
     for (const o of outputs) await removeIfExists(o.partial);
-    console.log("压缩 tar.zst、tar.gz、zip（并行）…");
+    console.log("压缩 tar.zst 与 zip（并行）…");
     await Promise.all([
       run("zstd", ["-19", "-T0", "-q", "-f", tarFile, "-o", zst.partial]),
-      // -n：不写原文件名与时间戳
-      run("gzip", ["-9", "-n", "-c", tarFile], { stdoutFile: gz.partial }),
       // -y：符号链接原样存（macOS framework 里有）；-X：不存 uid/gid 等扩展属性
       run("zip", ["-r", "-9", "-y", "-X", "-q", zip.partial, entry], { cwd: parent }),
     ]);
