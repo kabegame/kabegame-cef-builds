@@ -4,6 +4,8 @@ Precompiled [CEF](https://github.com/chromiumembedded/cef) (Chromium Embedded Fr
 
 You only need to build CEF yourself if you change Kabegame's CEF patches (`third-patches/cef`).
 
+Releases also carry the Android build of [rusty_v8](https://github.com/denoland/rusty_v8) (`librusty_v8.a` for `aarch64-linux-android`), which upstream no longer publishes and which is slow to build from source. See [rusty_v8 for Android](#rusty_v8-for-android).
+
 ## What's in a build
 
 - Proprietary codecs (`proprietary_codecs=true`, `ffmpeg_branding=Chrome`): H.264, AAC and MP4 play out of the box.
@@ -91,9 +93,41 @@ Requirements: [Deno](https://deno.com), git, tar, zstd and zip. Check out this r
 
 3. Upload both archives to a release tagged `v<version>`.
 
+## rusty_v8 for Android
+
+The Kabegame Android app links V8 through the `v8` crate. Upstream stopped publishing `aarch64-linux-android` archives, so Kabegame builds one from `third/rusty_v8` with the patches in [`third-patches/rusty_v8`](https://github.com/kabegame/kabegame/tree/main/third-patches/rusty_v8).
+
+Files are named:
+
+```
+kabegame-<version>-aarch64-linux-android-rusty_v8@<id>.tar.zst
+```
+
+- `<version>`: the Kabegame version the archive was packed for.
+- `<id>`: the first 9 characters of a hash of what decides the archive: the `v8` version in Kabegame's `Cargo.lock`, the `third/rusty_v8` commit and the content of the patches. The same sources always give the same id.
+
+Each archive holds one directory, `rusty_v8-build/`, with `librusty_v8_simdutf_release_aarch64-linux-android.a` and the matching `src_binding_simdutf_release_aarch64-linux-android.rs`.
+
+In a Kabegame checkout, download and extract the archive that matches your sources (Linux or macOS, needs `zstd` and `tar`):
+
+```sh
+deno task build:v8 --prebuilt
+```
+
+This creates `bin/android/arm64/rusty_v8-build/`, which `deno task b -c kabegame --mode android` uses automatically. Kabegame's release workflow does the same.
+
+To publish a new archive after changing the `v8` version or the patches, build it on x86_64 Linux and pack it in the Kabegame checkout:
+
+```sh
+deno task build:v8
+deno task build:v8 --pack
+```
+
+`--pack` checks that the build tree matches the sources, writes the archive to `<kabegame>/.kabegame/release/` and prints its SHA-256 checksum. Upload it to the release for that Kabegame version.
+
 ## License
 
-CEF and Kabegame's patches are licensed under the BSD 3-Clause License (see [`LICENSE`](LICENSE)). Chromium and its third-party components are covered by the licenses listed in `CREDITS.html`, which ships in every archive.
+CEF and Kabegame's patches are licensed under the BSD 3-Clause License (see [`LICENSE`](LICENSE)). V8 and rusty_v8 are licensed under the BSD 3-Clause and MIT licenses respectively; see the rusty_v8 repository for their third-party components. Chromium and its third-party components are covered by the licenses listed in `CREDITS.html`, which ships in every CEF archive.
 
 **Source.** Each build is made from the upstream CEF version that Kabegame pins in `third/cef`, plus the patches in [`third-patches/cef`](https://github.com/kabegame/kabegame/tree/main/third-patches/cef). This covers the source requirements of LGPL components such as FFmpeg.
 
